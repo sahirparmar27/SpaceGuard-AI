@@ -95,4 +95,11 @@ describe('SpaceGuard AI Dashboard', () => {
     fireEvent.click(screen.getByText('About 8 minutes (at the speed of light)'));
     expect(screen.getByText(/Next Question/i)).toBeInTheDocument();
   });
+
+  it('displays animated SpaceLoadingState while initial fetch is pending', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    render(<App />);
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.getByText('Connecting to SpaceGuard AI Telemetry')).toBeInTheDocument();
+  });
 });

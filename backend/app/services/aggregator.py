@@ -1,5 +1,6 @@
 """Coordinates NOAA SWPC & NASA DONKI acquisition, interpretation, and historical series."""
 
+import asyncio
 from collections import defaultdict
 from datetime import timedelta
 from typing import Any, Dict, List, Literal, Optional, Tuple
@@ -68,6 +69,19 @@ def _filter_donki_statuses(
     ]
 
 
+def _combine_events_with_flare_fallback(
+    donki_raw: Dict[str, List[Dict[str, Any]]],
+    noaa_flares_raw: List[Dict[str, Any]],
+    retrieved_at: str,
+) -> List[SpaceWeatherEvent]:
+    """Normalize DONKI events and supplement with NOAA GOES flares when DONKI FLR is absent."""
+    events = normalize_donki_events(donki_raw, retrieved_at)
+    if not any(e.category == "Solar Flare" for e in events) and noaa_flares_raw:
+        events.extend(normalize_noaa_flares(noaa_flares_raw, retrieved_at))
+        events.sort(key=lambda e: e.start_time or "", reverse=True)
+    return events
+
+
 def _build_stale_warning(
     sources: List[SourceStatus], nasa_key_configured: bool = True
 ) -> Optional[str]:
@@ -110,14 +124,25 @@ class SpaceWeatherService:
     async def get_overview(self) -> OverviewResponse:
         retrieved_at = utc_now_iso()
         async with self._new_http_client() as client:
-            kp_rows, kp_status = await self.noaa.fetch_kp_history(client)
-            plasma_rows, plasma_status = await self.noaa.fetch_solar_wind_plasma(client)
-            mag_rows, mag_status = await self.noaa.fetch_solar_wind_mag(client)
-            xray_rows, xray_status = await self.noaa.fetch_xray_flux(client)
-            noaa_flares_raw, noaa_flares_status = await self.noaa.fetch_xray_flares(client)
-            raw_alerts, alerts_status = await self.noaa.fetch_alerts(client)
-            raw_scales, scales_status = await self.noaa.fetch_scales(client)
-            donki_raw, donki_statuses = await self.nasa.fetch_all_events(client, days_back=30)
+            (
+                (kp_rows, kp_status),
+                (plasma_rows, plasma_status),
+                (mag_rows, mag_status),
+                (xray_rows, xray_status),
+                (noaa_flares_raw, noaa_flares_status),
+                (raw_alerts, alerts_status),
+                (raw_scales, scales_status),
+                (donki_raw, donki_statuses),
+            ) = await asyncio.gather(
+                self.noaa.fetch_kp_history(client),
+                self.noaa.fetch_solar_wind_plasma(client),
+                self.noaa.fetch_solar_wind_mag(client),
+                self.noaa.fetch_xray_flux(client),
+                self.noaa.fetch_xray_flares(client),
+                self.noaa.fetch_alerts(client),
+                self.noaa.fetch_scales(client),
+                self.nasa.fetch_all_events(client, days_back=30),
+            )
 
         filtered_donki_statuses = _filter_donki_statuses(
             donki_statuses, noaa_flares_status
@@ -239,11 +264,9 @@ class SpaceWeatherService:
         )
         latest_alert = normalized_alerts[0] if normalized_alerts else None
 
-        donki_events = normalize_donki_events(donki_raw, retrieved_at)
-        has_donki_flares = any(e.category == "Solar Flare" for e in donki_events)
-        if not has_donki_flares and noaa_flares_raw:
-            donki_events.extend(normalize_noaa_flares(noaa_flares_raw, retrieved_at))
-            donki_events.sort(key=lambda e: e.start_time or "", reverse=True)
+        donki_events = _combine_events_with_flare_fallback(
+            donki_raw, noaa_flares_raw, retrieved_at
+        )
         if donki_events:
             self.db.upsert_events(
                 [e.model_dump() for e in donki_events], retrieved_at
@@ -274,13 +297,17 @@ class SpaceWeatherService:
     ) -> EventsResponse:
         retrieved_at = utc_now_iso()
         async with self._new_http_client() as client:
-            noaa_flares_raw, noaa_flares_status = await self.noaa.fetch_xray_flares(client)
-            donki_raw, donki_statuses = await self.nasa.fetch_all_events(client, days_back=30)
+            (
+                (noaa_flares_raw, noaa_flares_status),
+                (donki_raw, donki_statuses),
+            ) = await asyncio.gather(
+                self.noaa.fetch_xray_flares(client),
+                self.nasa.fetch_all_events(client, days_back=30),
+            )
 
-        events: List[SpaceWeatherEvent] = normalize_donki_events(donki_raw, retrieved_at)
-        if not any(e.category == "Solar Flare" for e in events) and noaa_flares_raw:
-            events.extend(normalize_noaa_flares(noaa_flares_raw, retrieved_at))
-            events.sort(key=lambda e: e.start_time or "", reverse=True)
+        events = _combine_events_with_flare_fallback(
+            donki_raw, noaa_flares_raw, retrieved_at
+        )
 
         if events:
             self.db.upsert_events([e.model_dump() for e in events], retrieved_at)
@@ -342,8 +369,10 @@ class SpaceWeatherService:
     async def get_impact_analysis(self) -> ImpactAnalysisResponse:
         retrieved_at = utc_now_iso()
         async with self._new_http_client() as client:
-            kp_rows, kp_status = await self.noaa.fetch_kp_history(client)
-            raw_scales, scales_status = await self.noaa.fetch_scales(client)
+            (kp_rows, kp_status), (raw_scales, scales_status) = await asyncio.gather(
+                self.noaa.fetch_kp_history(client),
+                self.noaa.fetch_scales(client),
+            )
 
         kp_val, _ = _latest_non_null(kp_rows, "kp")
         scales = build_noaa_scales_list(raw_scales, scales_status.latest_observation_time)
@@ -371,11 +400,19 @@ class SpaceWeatherService:
     ) -> HistoryResponse:
         retrieved_at = utc_now_iso()
         async with self._new_http_client() as client:
-            kp_rows, kp_status = await self.noaa.fetch_kp_history(client)
-            plasma_rows, plasma_status = await self.noaa.fetch_solar_wind_plasma(client)
-            xray_rows, xray_status = await self.noaa.fetch_xray_flux(client)
-            noaa_flares_raw, noaa_flares_status = await self.noaa.fetch_xray_flares(client)
-            donki_raw, donki_statuses = await self.nasa.fetch_all_events(client, days_back=30)
+            (
+                (kp_rows, kp_status),
+                (plasma_rows, plasma_status),
+                (xray_rows, xray_status),
+                (noaa_flares_raw, noaa_flares_status),
+                (donki_raw, donki_statuses),
+            ) = await asyncio.gather(
+                self.noaa.fetch_kp_history(client),
+                self.noaa.fetch_solar_wind_plasma(client),
+                self.noaa.fetch_xray_flux(client),
+                self.noaa.fetch_xray_flares(client),
+                self.nasa.fetch_all_events(client, days_back=30),
+            )
 
         delta = (
             timedelta(hours=24)
@@ -414,9 +451,9 @@ class SpaceWeatherService:
         )
 
         # Event frequency over window
-        donki_events = normalize_donki_events(donki_raw, retrieved_at)
-        if not any(e.category == "Solar Flare" for e in donki_events) and noaa_flares_raw:
-            donki_events.extend(normalize_noaa_flares(noaa_flares_raw, retrieved_at))
+        donki_events = _combine_events_with_flare_fallback(
+            donki_raw, noaa_flares_raw, retrieved_at
+        )
         freq_map: Dict[str, Dict[str, int]] = defaultdict(
             lambda: {
                 "solar_flares": 0,

@@ -171,35 +171,38 @@ class DatabaseManager:
     def upsert_events(self, events: List[Dict[str, Any]], retrieved_at: str) -> None:
         if not events:
             return
+        rows = [
+            (
+                ev["event_id"],
+                ev["category"],
+                ev["source"],
+                ev.get("start_time"),
+                ev.get("end_time"),
+                ev.get("official_classification", "Not classified"),
+                json.dumps(ev),
+                retrieved_at,
+            )
+            for ev in events
+        ]
         with self.connection() as conn:
-            for ev in events:
-                conn.execute(
-                    """
-                    INSERT INTO space_weather_events (
-                        event_id, category, source, start_time, end_time,
-                        official_classification, payload_json, retrieved_at
-                    )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(event_id) DO UPDATE SET
-                        category = excluded.category,
-                        source = excluded.source,
-                        start_time = excluded.start_time,
-                        end_time = excluded.end_time,
-                        official_classification = excluded.official_classification,
-                        payload_json = excluded.payload_json,
-                        retrieved_at = excluded.retrieved_at
-                    """,
-                    (
-                        ev["event_id"],
-                        ev["category"],
-                        ev["source"],
-                        ev.get("start_time"),
-                        ev.get("end_time"),
-                        ev.get("official_classification", "Not classified"),
-                        json.dumps(ev),
-                        retrieved_at,
-                    ),
+            conn.executemany(
+                """
+                INSERT INTO space_weather_events (
+                    event_id, category, source, start_time, end_time,
+                    official_classification, payload_json, retrieved_at
                 )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(event_id) DO UPDATE SET
+                    category = excluded.category,
+                    source = excluded.source,
+                    start_time = excluded.start_time,
+                    end_time = excluded.end_time,
+                    official_classification = excluded.official_classification,
+                    payload_json = excluded.payload_json,
+                    retrieved_at = excluded.retrieved_at
+                """,
+                rows,
+            )
 
     def upsert_observations(
         self,
@@ -210,30 +213,33 @@ class DatabaseManager:
         """Persist validated observations without overwriting missing points with fake data."""
         if not records:
             return
+        rows = [
+            (
+                metric_type,
+                observed_at,
+                value,
+                unit,
+                source,
+                json.dumps(metadata) if metadata else None,
+                retrieved_at,
+            )
+            for observed_at, value, unit, source, metadata in records
+        ]
         with self.connection() as conn:
-            for observed_at, value, unit, source, metadata in records:
-                conn.execute(
-                    """
-                    INSERT INTO observation_snapshots (
-                        metric_type, observed_at, value, unit, source, metadata_json, retrieved_at
-                    )
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(metric_type, observed_at, source) DO UPDATE SET
-                        value = excluded.value,
-                        unit = excluded.unit,
-                        metadata_json = excluded.metadata_json,
-                        retrieved_at = excluded.retrieved_at
-                    """,
-                    (
-                        metric_type,
-                        observed_at,
-                        value,
-                        unit,
-                        source,
-                        json.dumps(metadata) if metadata else None,
-                        retrieved_at,
-                    ),
+            conn.executemany(
+                """
+                INSERT INTO observation_snapshots (
+                    metric_type, observed_at, value, unit, source, metadata_json, retrieved_at
                 )
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(metric_type, observed_at, source) DO UPDATE SET
+                    value = excluded.value,
+                    unit = excluded.unit,
+                    metadata_json = excluded.metadata_json,
+                    retrieved_at = excluded.retrieved_at
+                """,
+                rows,
+            )
 
     def query_observations(
         self, metric_type: str, since_iso: str

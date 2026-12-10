@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ExternalLink, Filter, Search, X } from 'lucide-react';
 import type { EventCategory, EventsResponse, SpaceWeatherEvent } from '../types/spaceWeather';
 import { FreshnessWarningBanner, InfoTypeBadge, formatUtcTime } from './StatusAndBadges';
+import { SpaceLoadingState } from './SpaceLoadingState';
 
 interface LiveEventsSectionProps {
   data: EventsResponse | null;
@@ -96,9 +97,10 @@ export const LiveEventsSection: React.FC<LiveEventsSectionProps> = ({
       </div>
 
       {loading && (
-        <div className="rounded-2xl border border-slate-800 bg-space-900 p-8 text-center text-sm text-slate-400">
-          Loading space weather event stream...
-        </div>
+        <SpaceLoadingState
+          title="Loading Live Space Weather Event Stream"
+          subtitle="Retrieving recent solar flares, CMEs, geomagnetic storms, and solar wind events..."
+        />
       )}
 
       {error && (

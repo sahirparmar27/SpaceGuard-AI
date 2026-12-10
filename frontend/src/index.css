@@ -30,3 +30,16 @@
 .animate-pulse-slow {
   animation: pulseSlow 4s ease-in-out infinite;
 }
+
+@keyframes loadingSweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+
+.animate-loading-sweep {
+  animation: loadingSweep 1.4s ease-in-out infinite;
+}

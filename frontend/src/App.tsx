@@ -7,6 +7,7 @@ import { LearnSection } from './components/LearnSection';
 import { LiveEventsSection } from './components/LiveEventsSection';
 import { Navbar, type NavTab } from './components/Navbar';
 import { OverviewSection } from './components/OverviewSection';
+import { SpaceLoadingState } from './components/SpaceLoadingState';
 import type {
   EventsResponse,
   HistoryResponse,
@@ -134,14 +135,22 @@ export function App() {
         {activeTab === 'overview' && (
           <>
             {loadingOverview && !overview && (
-              <div className="rounded-2xl border border-slate-800 bg-space-900 p-10 text-center text-sm text-slate-300">
-                Connecting to SpaceGuard AI backend and fetching NOAA SWPC / NASA DONKI telemetry...
-              </div>
+              <SpaceLoadingState
+                title="Connecting to SpaceGuard AI Telemetry"
+                subtitle="Fetching live Kp index, solar wind, X-ray flux, and official NOAA alerts..."
+              />
             )}
             {overviewError && !overview && (
               <div className="rounded-2xl border border-rose-500/40 bg-rose-950/30 p-6 text-sm text-rose-200">
                 <p className="font-semibold">Backend Connection Unavailable</p>
                 <p className="mt-1 text-xs">{overviewError}</p>
+                <button
+                  type="button"
+                  onClick={() => void loadOverview()}
+                  className="mt-4 rounded-lg border border-rose-400/40 bg-rose-500/15 px-3.5 py-1.5 text-xs font-semibold text-rose-100 transition hover:bg-rose-500/25"
+                >
+                  Retry Connection
+                </button>
               </div>
             )}
             {overview && (

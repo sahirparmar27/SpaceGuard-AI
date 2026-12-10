@@ -17,6 +17,7 @@ import {
 import { AlertCircle } from 'lucide-react';
 import type { HistoryResponse } from '../types/spaceWeather';
 import { FreshnessWarningBanner, formatUtcTime } from './StatusAndBadges';
+import { SpaceLoadingState } from './SpaceLoadingState';
 
 interface HistorySectionProps {
   data: HistoryResponse | null;
@@ -93,9 +94,10 @@ export const HistorySection: React.FC<HistorySectionProps> = ({
       )}
 
       {loading && (
-        <div className="rounded-2xl border border-slate-800 bg-space-900 p-8 text-center text-sm text-slate-400">
-          Loading historical space-weather series...
-        </div>
+        <SpaceLoadingState
+          title="Loading Historical Telemetry & Timelines"
+          subtitle="Assembling observed Kp, solar wind speed, GOES X-ray flux, and event frequency..."
+        />
       )}
 
       {error && (

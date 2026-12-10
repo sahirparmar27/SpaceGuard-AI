@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Compass, Cpu, Plane, Radio, Satellite, Zap } from 'lucide-react';
 import type { ImpactAnalysisResponse, ScalesResponse } from '../types/spaceWeather';
 import { FreshnessWarningBanner, InfoTypeBadge, formatUtcTime } from './StatusAndBadges';
+import { SpaceLoadingState } from './SpaceLoadingState';
 
 interface ImpactAndSeveritySectionProps {
   impactData: ImpactAnalysisResponse | null;
@@ -38,9 +39,10 @@ export const ImpactAndSeveritySection: React.FC<ImpactAndSeveritySectionProps> =
 
   if (loading) {
     return (
-      <div className="rounded-2xl border border-slate-800 bg-space-900 p-8 text-center text-sm text-slate-400">
-        Loading official NOAA scales and technology impact analysis...
-      </div>
+      <SpaceLoadingState
+        title="Loading Severity Scales & Impact Analysis"
+        subtitle="Mapping official NOAA G/R/S thresholds across GPS, HF radio, satellites, power, and aviation..."
+      />
     );
   }
 

@@ -1,7 +1,46 @@
 import React, { useState } from 'react';
-import { Menu, RefreshCw, ShieldAlert, X } from 'lucide-react';
+import { Menu, RefreshCw, X } from 'lucide-react';
 import type { DataFreshnessStatus } from '../types/spaceWeather';
 import { FreshnessPill, formatUtcTime } from './StatusAndBadges';
+
+const SpaceGuardLogo: React.FC = () => (
+  <svg
+    viewBox="0 0 64 64"
+    className="h-9 w-9 shrink-0 rounded-xl ring-1 ring-cyan-400/40"
+    aria-hidden="true"
+  >
+    <defs>
+      <linearGradient id="navBg" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stopColor="#080f24" />
+        <stop offset="100%" stopColor="#132047" />
+      </linearGradient>
+      <linearGradient id="navShield" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stopColor="#22d3ee" />
+        <stop offset="100%" stopColor="#8b5cf6" />
+      </linearGradient>
+    </defs>
+    <rect width="64" height="64" rx="16" fill="url(#navBg)" />
+    <path
+      d="M32 12 L48 18 V31 C48 41.5 41 49.5 32 53 C23 49.5 16 41.5 16 31 V18 Z"
+      fill="none"
+      stroke="url(#navShield)"
+      strokeWidth="3.5"
+      strokeLinejoin="round"
+    />
+    <circle cx="32" cy="31" r="6" fill="#22d3ee" />
+    <ellipse
+      cx="32"
+      cy="31"
+      rx="13"
+      ry="5.5"
+      transform="rotate(-24 32 31)"
+      fill="none"
+      stroke="#a5f3fc"
+      strokeWidth="2"
+      strokeOpacity="0.85"
+    />
+  </svg>
+);
 
 export type NavTab =
   | 'overview'
@@ -47,9 +86,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           onClick={() => onSelectTab('overview')}
           className="flex items-center gap-2.5 text-left"
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500/25 via-blue-600/25 to-violet-600/30 ring-1 ring-cyan-400/40">
-            <ShieldAlert className="h-5 w-5 text-cyan-300" />
-          </div>
+          <SpaceGuardLogo />
           <div>
             <span className="block text-base font-bold tracking-tight text-white">
               SpaceGuard <span className="text-cyan-400">AI</span>
@@ -130,6 +167,11 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             ))}
           </div>
+        </div>
+      )}
+      {refreshing && (
+        <div className="h-0.5 w-full overflow-hidden bg-space-900">
+          <div className="h-full w-1/3 animate-loading-sweep bg-gradient-to-r from-transparent via-cyan-400 to-violet-400" />
         </div>
       )}
     </header>
