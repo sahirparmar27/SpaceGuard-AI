@@ -1,0 +1,32 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: dark;
+  }
+
+  body {
+    background: radial-gradient(circle at 15% 10%, rgba(14, 116, 144, 0.14), transparent 40%),
+      radial-gradient(circle at 85% 20%, rgba(109, 40, 217, 0.12), transparent 45%),
+      #040814;
+    min-height: 100vh;
+  }
+}
+
+@keyframes pulseSlow {
+  0%, 100% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+.animate-pulse-slow {
+  animation: pulseSlow 4s ease-in-out infinite;
+}
