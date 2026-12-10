@@ -22,8 +22,8 @@ SpaceGuard AI collects authentic real-time and recent space-weather telemetry fr
 
 | 🔗 Uplink | Address |
 |---|---|
-| **Frontend (Vercel)** | *Add your deployed Vercel URL here* |
-| **Backend API & Docs (Render)** | *Add your deployed Render URL + `/docs` here* |
+| **Frontend (Vercel)** | https://space-guard-ai-nine.vercel.app/ |
+| **Backend API & Docs (Render)** | https://spaceguard-ai-1.onrender.com |
 
 ---
 
